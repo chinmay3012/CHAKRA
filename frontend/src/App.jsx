@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import {
   createTicket,
+  getSiemFindings,
   getTicketDetail,
   listTickets,
   patchTicket,
@@ -15,6 +16,8 @@ import {
   retriageTicket,
 } from './api/client.js'
 import DossierDrawer from './components/DossierDrawer.jsx'
+import FindingDialog from './components/FindingDialog.jsx'
+import FindingsList from './components/FindingsList.jsx'
 import ScanXPanel from './components/ScanXPanel.jsx'
 import TicketForm from './components/TicketForm.jsx'
 import TicketList from './components/TicketList.jsx'
@@ -23,6 +26,9 @@ const POLL_INTERVAL_MS = 4000
 
 export default function App() {
   const [tickets, setTickets] = useState([])
+  const [findings, setFindings] = useState([])
+  const [findingsLoading, setFindingsLoading] = useState(false)
+  const [selectedFinding, setSelectedFinding] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
   const [selectedDetail, setSelectedDetail] = useState(null)
   const [verdictFilter, setVerdictFilter] = useState('ALL')
@@ -32,6 +38,7 @@ export default function App() {
   const [loadingList, setLoadingList] = useState(true)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [actionBusy, setActionBusy] = useState(null)
+  const [triaging, setTriaging] = useState(null)
   const [apiError, setApiError] = useState('')
   const [toast, setToast] = useState(null)
 
@@ -48,6 +55,18 @@ export default function App() {
     return () => clearTimeout(id)
   }, [toast])
 
+  const fetchFindings = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setFindingsLoading(true)
+    try {
+      const data = await getSiemFindings(40)
+      setFindings(Array.isArray(data) ? data : [])
+    } catch {
+      // Keep last good findings; ScanX panel can still surface SIEM errors
+    } finally {
+      if (!silent) setFindingsLoading(false)
+    }
+  }, [])
+
   const fetchTickets = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoadingList(true)
     try {
@@ -56,7 +75,7 @@ export default function App() {
       setApiError('')
       setSelectedId((prev) => {
         if (prev && data.some((item) => item._id === prev)) return prev
-        return data[0]?._id || null
+        return null
       })
     } catch (err) {
       setApiError(err?.message || 'Unable to reach Chakra API at http://localhost:8000/api')
@@ -83,17 +102,18 @@ export default function App() {
     }
   }, [])
 
-  // Initial load + 4-second live polling
   useEffect(() => {
     fetchTickets()
+    fetchFindings()
     const timer = setInterval(() => {
       fetchTickets({ silent: true })
+      fetchFindings({ silent: true })
       if (selectedIdRef.current) {
         fetchDetail(selectedIdRef.current, { silent: true })
       }
     }, POLL_INTERVAL_MS)
     return () => clearInterval(timer)
-  }, [fetchTickets, fetchDetail])
+  }, [fetchTickets, fetchFindings, fetchDetail])
 
   useEffect(() => {
     if (selectedId) {
@@ -104,22 +124,30 @@ export default function App() {
   }, [selectedId, fetchDetail])
 
   const handleCreateTicket = async (payload) => {
-    const res = await createTicket(payload)
-    await fetchTickets({ silent: true })
-    if (res?.ticket?._id) {
-      setSelectedId(res.ticket._id)
-      await fetchDetail(res.ticket._id)
-    }
-    if (res?.deduplicated) {
-      showToast(
-        `Deduplicated into ${res.ticket.ticketNumber} (x${res.ticket.occurrenceCount} merged).`,
-        'info',
-      )
-    } else {
-      showToast(
-        `Triaged ${res.ticket.ticketNumber} → ${res.ticket.verdict} (Risk ${res.ticket.riskScore}/100).`,
-        'info',
-      )
+    setTriaging({ subject: payload.subject })
+    try {
+      const res = await createTicket(payload)
+      await fetchTickets({ silent: true })
+      if (res?.ticket?._id) {
+        setSelectedId(res.ticket._id)
+        await fetchDetail(res.ticket._id)
+      }
+      if (res?.deduplicated) {
+        showToast(
+          `Deduplicated into ${res.ticket.ticketNumber} (x${res.ticket.occurrenceCount} merged).`,
+          'info',
+        )
+      } else {
+        showToast(
+          `Triaged ${res.ticket.ticketNumber} → ${res.ticket.verdict} (Risk ${res.ticket.riskScore}/100).`,
+          'info',
+        )
+      }
+    } catch (err) {
+      showToast(err?.message || 'Failed to triage ticket.', 'error')
+      throw err
+    } finally {
+      setTriaging(null)
     }
   }
 
@@ -137,7 +165,13 @@ export default function App() {
   }
 
   const handleRetriage = async (ticketId) => {
+    const existing = tickets.find((t) => t._id === ticketId)
     setActionBusy('retriage')
+    setTriaging({
+      ticketId,
+      ticketNumber: existing?.ticketNumber,
+      subject: existing?.subject,
+    })
     try {
       const data = await retriageTicket(ticketId)
       setSelectedDetail(data)
@@ -146,6 +180,7 @@ export default function App() {
     } catch (err) {
       showToast(err?.message || 'Failed to re-triage ticket.', 'error')
     } finally {
+      setTriaging(null)
       setActionBusy(null)
     }
   }
@@ -168,9 +203,13 @@ export default function App() {
     try {
       await resetDemo()
       setTickets([])
+      setFindings([])
+      setSelectedFinding(null)
       setSelectedId(null)
       setSelectedDetail(null)
+      setTriaging(null)
       showToast('Workspace reset — all demo collections cleared.', 'info')
+      await fetchFindings({ silent: true })
     } catch (err) {
       showToast(err?.message || 'Failed to reset demo.', 'error')
     } finally {
@@ -178,9 +217,21 @@ export default function App() {
     }
   }
 
+  const handleSelectFinding = (finding) => {
+    setSelectedFinding(finding)
+    if (finding?.local_ticket_id) {
+      const match = tickets.find(
+        (t) =>
+          t._id === finding.local_ticket_id ||
+          t.ticketNumber === finding.local_ticket_id ||
+          String(t._id) === String(finding.local_ticket_id),
+      )
+      if (match) setSelectedId(match._id)
+    }
+  }
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100">
-      {/* Top Command & Simulator Bar */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 bg-zinc-900 px-4 py-2.5">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-950 text-zinc-100">
@@ -194,7 +245,7 @@ export default function App() {
                 Live · 4s
               </span>
             </div>
-            <p className="text-[11px] text-zinc-400">Threat hunt · SIEM ScanX · ticket triage</p>
+            <p className="text-[11px] text-zinc-400">Threat hunt · SIEM findings · Zoho tickets</p>
           </div>
         </div>
 
@@ -211,7 +262,8 @@ export default function App() {
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-white"
+            disabled={Boolean(triaging)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-white disabled:opacity-50"
           >
             <Plus className="h-3.5 w-3.5" />
             New Ticket
@@ -219,7 +271,7 @@ export default function App() {
 
           <button
             type="button"
-            disabled={actionBusy === 'reset'}
+            disabled={actionBusy === 'reset' || Boolean(triaging)}
             onClick={handleReset}
             className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-500 hover:bg-zinc-800 disabled:opacity-50"
             title="Clear all tickets, reports, and audit logs"
@@ -249,44 +301,63 @@ export default function App() {
         </div>
       )}
 
-      {/* Split-Pane Console */}
       <main className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12">
-        <div className="min-h-0 lg:col-span-4 xl:col-span-4">
-          <TicketList
-            tickets={tickets}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            verdictFilter={verdictFilter}
-            onVerdictFilterChange={setVerdictFilter}
-            searchQuery={searchQuery}
-            onSearchQueryChange={setSearchQuery}
-            loading={loadingList}
+        <div className="min-h-0 lg:col-span-4">
+          <FindingsList
+            findings={findings}
+            loading={findingsLoading}
+            onSelectFinding={handleSelectFinding}
+            onOpenScanX={() => setScanxOpen(true)}
           />
         </div>
 
-        <div className="min-h-0 lg:col-span-8 xl:col-span-8">
-          <DossierDrawer
-            detail={selectedDetail}
-            loading={loadingDetail}
-            actionBusy={actionBusy}
-            onAssign={handleAssign}
-            onRetriage={handleRetriage}
-            onResolve={handleResolve}
-          />
+        <div className="min-h-0 lg:col-span-8">
+          {selectedId || loadingDetail ? (
+            <DossierDrawer
+              detail={selectedDetail}
+              loading={loadingDetail}
+              actionBusy={actionBusy}
+              onAssign={handleAssign}
+              onRetriage={handleRetriage}
+              onResolve={handleResolve}
+              onBack={() => {
+                setSelectedId(null)
+                setSelectedDetail(null)
+              }}
+            />
+          ) : (
+            <TicketList
+              tickets={tickets}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              verdictFilter={verdictFilter}
+              onVerdictFilterChange={setVerdictFilter}
+              searchQuery={searchQuery}
+              onSearchQueryChange={setSearchQuery}
+              loading={loadingList}
+              triaging={triaging}
+              zohoFindings={findings}
+              onSelectZohoFinding={handleSelectFinding}
+            />
+          )}
         </div>
       </main>
 
-      {/* Ticket Submission Modal */}
       <TicketForm
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
         onSubmit={handleCreateTicket}
       />
 
+      <FindingDialog finding={selectedFinding} onClose={() => setSelectedFinding(null)} />
+
       <ScanXPanel
         open={scanxOpen}
         onClose={() => setScanxOpen(false)}
-        onTicketsChanged={() => fetchTickets({ silent: true })}
+        onTicketsChanged={() => {
+          fetchTickets({ silent: true })
+          fetchFindings({ silent: true })
+        }}
       />
     </div>
   )

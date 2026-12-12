@@ -18,8 +18,8 @@ import {
 
 const RISK_STYLES = {
   CLEAN: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30',
-  MALICIOUS: 'text-yellow-300 bg-yellow-500/15 border-yellow-500/30',
-  SUSPICIOUS: 'text-red-300 bg-red-500/15 border-red-500/30',
+  MALICIOUS: 'text-red-300 bg-red-500/15 border-red-500/30',
+  SUSPICIOUS: 'text-yellow-300 bg-yellow-500/15 border-yellow-500/30',
   UNKNOWN: 'text-zinc-300 bg-zinc-800 border-zinc-700',
 }
 
@@ -347,9 +347,12 @@ export default function ScanXPanel({ open, onClose, onTicketsChanged }) {
           </div>
 
           <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-4">
-            <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-400">
+            <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-zinc-400">
               Findings ({findings.length})
             </h3>
+            <p className="mb-3 text-[11px] text-zinc-500">
+              Also mirrored on the main dashboard left panel — click a finding there for full detail.
+            </p>
             {findings.length === 0 ? (
               <p className="text-xs text-zinc-500">No findings yet. Run a threat scan.</p>
             ) : (

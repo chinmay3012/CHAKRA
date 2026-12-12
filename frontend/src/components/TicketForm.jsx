@@ -18,20 +18,23 @@ export default function TicketForm({ isOpen, onClose, onSubmit }) {
       setError('Subject, description, and reporter email are required.')
       return
     }
+    const payload = {
+      subject: subject.trim(),
+      description: description.trim(),
+      reporterEmail: reporterEmail.trim(),
+      forceRetriage,
+    }
     setSubmitting(true)
+    // Close immediately so the queue can show live triage animation
+    setSubject('')
+    setDescription('')
+    setForceRetriage(false)
+    onClose()
     try {
-      await onSubmit({
-        subject: subject.trim(),
-        description: description.trim(),
-        reporterEmail: reporterEmail.trim(),
-        forceRetriage,
-      })
-      setSubject('')
-      setDescription('')
-      setForceRetriage(false)
-      onClose()
+      await onSubmit(payload)
     } catch (err) {
-      setError(err?.message || 'Failed to submit ticket.')
+      // Parent surfaces toast; keep form usable next open
+      console.error(err)
     } finally {
       setSubmitting(false)
     }
@@ -58,7 +61,8 @@ export default function TicketForm({ isOpen, onClose, onSubmit }) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100"
+            disabled={submitting}
+            className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-50"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" />
@@ -140,7 +144,7 @@ export default function TicketForm({ isOpen, onClose, onSubmit }) {
                   className="inline-flex items-center gap-2 rounded-lg bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-white disabled:opacity-50"
                 >
                   {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  {submitting ? 'Running OSINT...' : 'Submit & Triage'}
+                  {submitting ? 'Starting…' : 'Submit & Triage'}
                 </button>
               </div>
             </div>

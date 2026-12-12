@@ -2,6 +2,7 @@ import React from 'react'
 import {
   Activity,
   AlertTriangle,
+  ArrowLeft,
   CheckCircle2,
   Cpu,
   ExternalLink,
@@ -20,22 +21,22 @@ import {
 
 const VERDICT_BANNER = {
   CLEAN: 'border-emerald-500/35 bg-emerald-500/[0.06]',
-  MALICIOUS: 'border-yellow-500/35 bg-yellow-500/[0.06]',
-  SUSPICIOUS: 'border-red-500/35 bg-red-500/[0.06]',
+  MALICIOUS: 'border-red-500/35 bg-red-500/[0.06]',
+  SUSPICIOUS: 'border-yellow-500/35 bg-yellow-500/[0.06]',
   PENDING: 'border-zinc-800 bg-zinc-900',
 }
 
 const VERDICT_TEXT = {
   CLEAN: 'text-emerald-400',
-  MALICIOUS: 'text-yellow-400',
-  SUSPICIOUS: 'text-red-400',
+  MALICIOUS: 'text-red-400',
+  SUSPICIOUS: 'text-yellow-400',
   PENDING: 'text-zinc-300',
 }
 
 const SCORE_BAR = {
   CLEAN: 'bg-emerald-500',
-  MALICIOUS: 'bg-yellow-400',
-  SUSPICIOUS: 'bg-red-500',
+  MALICIOUS: 'bg-red-500',
+  SUSPICIOUS: 'bg-yellow-400',
   PENDING: 'bg-zinc-500',
 }
 
@@ -185,6 +186,7 @@ export default function DossierDrawer({
   onAssign,
   onRetriage,
   onResolve,
+  onBack,
 }) {
   if (loading && !detail) {
     return (
@@ -195,20 +197,7 @@ export default function DossierDrawer({
     )
   }
 
-  if (!detail?.ticket) {
-    return (
-      <section className="flex h-full flex-col items-center justify-center bg-zinc-950 px-6 text-center">
-        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-400">
-          <Shield className="h-6 w-6" />
-        </div>
-        <h2 className="text-sm font-semibold text-zinc-200">Select a Ticket to Inspect Dossier</h2>
-        <p className="mt-1 max-w-sm text-xs text-zinc-500">
-          Chakra automatically extracts IOCs, runs parallel keyless OSINT lookups, applies
-          guardrails, and builds an analyst-ready evidence dossier.
-        </p>
-      </section>
-    )
-  }
+  if (!detail?.ticket) return null
 
   const { ticket, osintReport, auditLogs = [] } = detail
   const indicators = osintReport?.extractedIndicators || {
@@ -237,6 +226,16 @@ export default function DossierDrawer({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 bg-zinc-900/70 px-6 py-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-zinc-100"
+              >
+                <ArrowLeft className="h-3 w-3" />
+                Tickets
+              </button>
+            )}
             <span className="font-mono text-xs font-semibold text-zinc-300">
               {ticket.ticketNumber}
             </span>
@@ -245,7 +244,7 @@ export default function DossierDrawer({
             </span>
             {isEscalated && (
               <span className="inline-flex items-center gap-1 rounded bg-zinc-800 px-2 py-0.5 text-[11px] font-semibold text-zinc-200 ring-1 ring-zinc-700">
-                <Flame className="h-3 w-3 text-yellow-400" />
+                <Flame className="h-3 w-3 text-red-400" />
                 Tier-{ticket.escalationTier} Escalated
               </span>
             )}
@@ -312,9 +311,9 @@ export default function DossierDrawer({
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               {ticket.verdict === 'MALICIOUS' ? (
-                <ShieldAlert className="h-7 w-7 text-yellow-400" />
+                <ShieldAlert className="h-7 w-7 text-red-400" />
               ) : ticket.verdict === 'SUSPICIOUS' ? (
-                <AlertTriangle className="h-7 w-7 text-red-400" />
+                <AlertTriangle className="h-7 w-7 text-yellow-400" />
               ) : (
                 <ShieldCheck className="h-7 w-7 text-emerald-400" />
               )}
