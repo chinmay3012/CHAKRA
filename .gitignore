@@ -11,7 +11,8 @@ server/node_modules/
 frontend/dist/
 **/dist/
 
-# Python legacy (if present)
+# Python legacy (local only — do not publish; keeps accidental .env mistakes off GitHub)
+backend/
 .venv/
 __pycache__/
 *.pyc
