@@ -1,0 +1,36 @@
+# Secrets — never commit
+.env
+**/.env
+!.env.example
+!**/.env.example
+
+# Dependencies & builds
+node_modules/
+frontend/node_modules/
+server/node_modules/
+frontend/dist/
+**/dist/
+
+# Python legacy (if present)
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Local data / quotas
+backend/data/
+server/data/
+*.db
+*.db-*
+vt_quota.json
+**/vt_quota.json
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.log
+npm-debug.log*
+.cursor/
+agent-transcripts/

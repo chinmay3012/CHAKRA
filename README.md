@@ -1,0 +1,203 @@
+# Chakra
+
+**Internal threat-hunt + security ticket triage** for Frigga-style workflows.
+
+Chakra hunts threat-intel IOCs against SIEM logs, checks **SIEM hits** on VirusTotal (rate-limited), and opens **Zoho Desk** tickets only when reputation is **SUSPICIOUS** or **MALICIOUS**. Analysts can also paste one-off alerts for OSINT triage.
+
+> Internship submission for **Frigga Cloud — Software Developer Intern** (MERN stack).
+
+---
+
+## Features
+
+- **ScanX SIEM hunt** — SQL hunt of IOCs in auth/DNS/firewall/proxy logs (demo SQLite or ingested exports)
+- **Frigga pipeline** — `HIT → VirusTotal → Zoho` only if SUS/MAL; misses skip VT (saves free-tier quota)
+- **Helpdesk triage** — ingest tickets, extract IOCs, score CLEAN / SUSPICIOUS / MALICIOUS
+- **Dedup + SLA** — merge duplicate indicators; escalate unassigned MALICIOUS tickets
+- **Integrations** — MongoDB Atlas, AlienVault OTX, VirusTotal, Zoho Desk (optional live; dry-run stubs available)
+- **Health honesty** — `/api/health` labels what is real vs demo/stubbed
+
+---
+
+## Technologies
+
+| Layer | Stack |
+|---|---|
+| Frontend | **React.js** (Vite) + Tailwind CSS |
+| Backend | **Node.js** + **Express.js** (`server/`) |
+| Database | **MongoDB** (Atlas) |
+| SIEM store | SQLite (`better-sqlite3`) — stand-in for company logs |
+| Optional APIs | VirusTotal, Zoho Desk, AlienVault OTX |
+
+> MERN: **M**ongoDB · **E**xpress · **R**eact · **N**ode.  
+> Legacy FastAPI code may remain under `backend/` for reference; **run `server/` for the submission.**
+
+---
+
+## Architecture
+
+```text
+Threat intel IOCs ──► ScanX (SQL SIEM) ──► HIT? ──► VirusTotal ──► SUS/MAL? ──► Zoho + local ticket
+                           │                              │
+                         MISS                          CLEAN
+                           └── record only ───────────────┘
+
+Manual alert ──► Express API ──► IOC extract + OSINT score ──► Mongo ticket queue (React UI)
+```
+
+```text
+chakra/
+├── frontend/          # React triage console + ScanX panel
+├── server/            # Express API (primary MERN backend)
+│   ├── src/
+│   │   ├── index.js
+│   │   ├── routes/    # tickets, siem, health
+│   │   ├── siem/      # seed, scanx, pipeline, ingest
+│   │   ├── triage/    # verdict + workflow
+│   │   ├── reputation/# VirusTotal + quota
+│   │   └── helpdesk/  # Zoho Desk
+│   └── scripts/dry-run.js
+├── HOW_IT_WORKS.md
+├── STATUS.md
+└── docs/screenshots/
+```
+
+---
+
+## Setup & installation
+
+### Prerequisites
+
+- Node.js 18+
+- npm
+- MongoDB Atlas URI (or local MongoDB)
+
+### 1. Clone
+
+```bash
+git clone https://github.com/chinmay3012/CHAKRA.git
+cd CHAKRA
+```
+
+### 2. Backend (`server/`)
+
+```bash
+cd server
+cp .env.example .env
+# Edit .env — set at least MONGO_URI and MONGO_DB_NAME=chakra
+npm install
+```
+
+Useful `.env` flags:
+
+| Variable | Meaning |
+|---|---|
+| `DRY_RUN=true` | **No** live Gemini / VT / OTX / Zoho calls (safe default for reviewers) |
+| `DRY_RUN=false` | Enable live VT / Zoho / OTX when keys are set |
+| `USE_GEMINI=false` | Keep Gemini off (rule-based hunts) |
+| `VT_MAX_PER_MINUTE=3` | Free-tier VT pacing |
+| `VT_MAX_PER_DAY=300` | Headroom under 350/day |
+
+### 3. Frontend
+
+```bash
+cd ../frontend
+npm install
+```
+
+Optional: `frontend/.env` with `VITE_API_BASE_URL=http://localhost:8000/api`
+
+---
+
+## How to run
+
+**Terminal A — API**
+
+```bash
+cd server
+npm run dry-run    # optional offline credibility check (no 3rd-party APIs)
+npm run dev        # http://127.0.0.1:8000
+```
+
+**Terminal B — UI**
+
+```bash
+cd frontend
+npm run dev        # http://127.0.0.1:5173
+```
+
+Open **http://127.0.0.1:5173** → **ScanX SIEM** → **Reseed Demo Logs** → **Run Threat Scan**.
+
+With `DRY_RUN=true`, VT/Zoho are stubbed but the HIT/MISS/ticket path still runs.  
+With `DRY_RUN=false` and keys filled, VT and Zoho are live (respect free-tier limits).
+
+---
+
+## Screenshots / demonstration
+
+![Triage console](docs/screenshots/01-console.png)
+
+![ScanX threat hunt panel](docs/screenshots/02-scanx.png)
+
+**Demo path (2 minutes)**
+
+1. Start `server` + `frontend`
+2. Open ScanX → Reseed → Run Threat Scan
+3. Confirm SIEM hits get reputation; SUS/MAL create tickets
+4. Open a ticket in the left queue → dossier on the right
+
+---
+
+## AI development experience (Code0)
+
+Frigga requires using the **[Code0 VS Code Extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0)** during development. Below are **5 activities** where Code0 assisted; each was independently verified by running the app, APIs, or dry-run scripts.
+
+### 1. Express API scaffold (MERN backend port)
+
+- **Task:** Port ticket + SIEM routes from an early Python prototype to **Express/Node** so the stack matches MERN.
+- **Code0 helped:** Route layout, Mongo client wiring, CORS, env config.
+- **I verified:** `GET /health`, `GET /api/health`, ticket CRUD against Atlas.
+- **Outcome:** Primary API lives in `server/` on port 8000.
+
+### 2. ScanX SIEM hunt + SQLite schema
+
+- **Task:** Demo SQL SIEM (auth/dns/firewall/proxy) with planted IOCs and guarded SELECT hunts.
+- **Code0 helped:** Schema, seed data, rule-based SQL generator, ScanX runner.
+- **I verified:** Seeded logs; `185.220.101.4` HITs; `203.0.113.50` MISSes.
+- **Outcome:** Reliable hunt playground without a production SIEM.
+
+### 3. Frigga pipeline (HIT → VT → Zoho)
+
+- **Task:** Align product flow: VT **only on SIEM hits**; tickets **only if SUS/MAL**; free-tier caps.
+- **Code0 helped:** Pipeline logic, VT quota module, Zoho OAuth ticket create (incl. contact object for 422).
+- **I verified:** Live run — VT MALICIOUS (12/4); Zoho ticket created; miss path skipped VT.
+- **Outcome:** Matches internal threat-hunt mental model; quota-safe.
+
+### 4. React ScanX console UX
+
+- **Task:** ScanX panel for seed/ingest/scan/refresh, custom IOC paste, real-vs-demo health chips.
+- **Code0 helped:** Panel structure, API client calls, refresh feedback.
+- **I verified:** UI against Express; removed confusing navbar demo presets.
+- **Outcome:** Clearer Frigga-focused UI (ScanX / New Ticket / Reset).
+
+### 5. Dry-run credibility script
+
+- **Task:** Offline checks without burning Gemini/VT/Zoho.
+- **Code0 helped:** `server/scripts/dry-run.js` step assertions.
+- **I verified:** `npm run dry-run` → **6/6 passed**.
+- **Outcome:** Safe regression path for reviewers and local testing.
+
+---
+
+## Known limitations
+
+- SQLite SIEM is a **stand-in** for Frigga production logs (ingest JSON via ScanX for exports)
+- VirusTotal free tier: 3/min, ~350/day — capped in config
+- Zoho requires Desk OAuth + org; without keys, local Chakra tickets still work
+- Gemini is optional and off by default (`USE_GEMINI=false`)
+
+---
+
+## License
+
+Built for Frigga Cloud internship evaluation — educational / assessment use.
