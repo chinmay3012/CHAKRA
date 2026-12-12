@@ -135,16 +135,42 @@ With `DRY_RUN=false` and keys filled, VT and Zoho are live (respect free-tier li
 
 ## Screenshots / demonstration
 
-![Triage console](docs/screenshots/01-console.png)
+### Dashboard — findings + Zoho tickets
 
-![ScanX threat hunt panel](docs/screenshots/02-scanx.png)
+![Chakra dashboard](docs/screenshots/CHAKRA_DASHBOARD.png)
+
+Left: ScanX findings (filter by risk). Right: Zoho Desk + triage tickets (full width — no empty dossier placeholder).
+
+### Finding detail dialog
+
+![Finding detail (MISS / CLEAN)](docs/screenshots/Finding_Detail.png)
+
+![Finding detail (HIT / MALICIOUS)](docs/screenshots/ScanX.png)
+
+Click any finding for notes, SIEM matches, SQL used, reputation, and linked Zoho/local ticket ids.
+
+### ScanX threat-hunt panel
+
+![ScanX threat hunt](docs/screenshots/Manual_Triage.png)
+
+Reseed / ingest / run hunt. VT only on SIEM hits; tickets only when reputation is SUS/MAL.
+
+### Live VirusTotal + Zoho
+
+![VirusTotal API quota](docs/screenshots/Virus_Total.png)
+
+![Zoho Desk tickets from ScanX](docs/screenshots/Zoho_Desk_Ticket_Automation.png)
+
+### Code0 map
+
+![Code0 dependency graph](docs/screenshots/Code0_Map.png)
 
 **Demo path (2 minutes)**
 
 1. Start `server` + `frontend`
-2. Open ScanX → Reseed → Run Threat Scan
-3. Confirm SIEM hits get reputation; SUS/MAL create tickets
-4. Open a ticket in the left queue → dossier on the right
+2. Open **ScanX SIEM** → Reseed → Run Threat Scan
+3. Findings appear on the **left**; SUS/MAL open Zoho tickets on the **right**
+4. Click a finding for its detail dialog; click a ticket for the full dossier
 
 ---
 
