@@ -18,7 +18,7 @@ Legend: ✅ pass · ⚠️ residual risk · ❌ fail
 | A5 | No hardcoded API keys in `server/src` | ✅ | Keys read from `process.env` only |
 | A6 | No Mongo URI with password in source/docs | ✅ | Default fallback is local `mongodb://localhost:27017` |
 | A7 | Screenshots don’t contain secrets | ✅ | `docs/screenshots/*.png` string-scanned — no keys/URIs |
-| A8 | README / HOW_IT_WORKS / STATUS have no live keys | ✅ | Placeholder / empty guidance only |
+| A8 | README / HOW_IT_WORKS have no live keys | ✅ | Placeholder / empty guidance only |
 | A9 | Health/API responses don’t echo secrets | ✅ | `/api/health` returns booleans/quota counts, not key material |
 | A10 | Untracked local `backend/` not on GitHub | ✅ | Not in remote; keep it that way |
 

@@ -27,6 +27,10 @@ server/data/
 vt_quota.json
 **/vt_quota.json
 
+# Local / private notes (not part of public submission)
+GOAL.md
+STATUS.md
+
 # OS / editor
 .DS_Store
 .idea/

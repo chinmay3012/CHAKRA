@@ -58,7 +58,6 @@ chakra/
 │   │   └── helpdesk/  # Zoho Desk
 │   └── scripts/dry-run.js
 ├── HOW_IT_WORKS.md
-├── STATUS.md
 └── docs/screenshots/
 ```
 
@@ -215,12 +214,27 @@ Frigga requires using the **[Code0 VS Code Extension](https://marketplace.visual
 
 ---
 
+## Verified integrations
+
+With `DRY_RUN=false` and keys set, the hunt path was probed end-to-end:
+
+| Piece | Result |
+|---|---|
+| MongoDB Atlas | Connected |
+| VirusTotal | `185.220.101.4` → MALICIOUS (live) |
+| Zoho Desk | Tickets created for SUS/MAL SIEM hits |
+| ScanX | HIT → VT → ticket; MISS → no VT / no ticket |
+| Offline check | `cd server && npm run dry-run` → 6/6 |
+
+Default reviewer mode: `DRY_RUN=true` (stubs VT/Zoho/OTX; pipeline still runs).
+
 ## Known limitations
 
-- SQLite SIEM is a **stand-in** for Frigga production logs (ingest JSON via ScanX for exports)
-- VirusTotal free tier: 3/min, ~350/day — capped in config
+- SQLite SIEM is a **stand-in** for production logs (ingest JSON via ScanX for exports)
+- VirusTotal free tier: **3/min**, **300/day**, **3/scan** — VT only on SIEM hits
 - Zoho requires Desk OAuth + org; without keys, local Chakra tickets still work
 - Gemini is optional and off by default (`USE_GEMINI=false`)
+- No live Frigga cloud log connector yet (JSON ingest instead)
 
 ---
 
