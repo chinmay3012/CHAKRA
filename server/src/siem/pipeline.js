@@ -1,6 +1,9 @@
 import { randomUUID } from 'crypto'
 import { config, isDryRun } from '../config.js'
 import { createZohoTicket } from '../helpdesk/zoho.js'
+import { ingestManualAlert } from '../intel/alerts.js'
+import { upsertIocs } from '../intel/iocs.js'
+import { createTriageRun, persistMongoFinding } from '../intel/triageStore.js'
 import { extractIocs, isDomain } from '../osint/extractor.js'
 import { lookupReputation } from '../reputation/virustotal.js'
 import { quotaStatus } from '../reputation/vtQuota.js'
@@ -45,7 +48,7 @@ export function indicatorsFromText(text) {
   return normalizeIndicators(items)
 }
 
-async function createLocalTicket({ subject, description, reporter }) {
+async function createLocalTicket({ subject, description, reporter, alertId = null }) {
   try {
     const now = new Date()
     const extracted = extractIocs(`${subject}\n${description}`, reporter)
@@ -67,6 +70,7 @@ async function createLocalTicket({ subject, description, reporter }) {
       escalationTier: 1,
       assignee: null,
       slaDeadline: null,
+      alertId: alertId || null,
       createdAt: now,
       updatedAt: now,
     }
@@ -83,6 +87,8 @@ async function createLocalTicket({ subject, description, reporter }) {
       description: doc.description,
       reporterEmail: reporter,
       forceRetriage: false,
+      alertId,
+      skipAlertIngest: Boolean(alertId),
     })
     const saved = await tickets().findOne({ _id: insert.insertedId })
     return {
@@ -92,6 +98,7 @@ async function createLocalTicket({ subject, description, reporter }) {
       riskScore: saved?.riskScore,
     }
   } catch (err) {
+    console.error('[ScanX] createLocalTicket failed:', err)
     return { id: null, ticketNumber: null, error: `${err.name}: ${err.message}` }
   }
 }
@@ -128,9 +135,27 @@ export async function runThreatScan({
   const scanId = randomUUID()
   const now = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
   const iocs = indicators?.length ? normalizeIndicators(indicators) : [...DEFAULT_DEMO_IOCS]
+
+  const alertIngest = await ingestManualAlert({
+    title: `[ScanX] Threat hunt ${scanId.slice(0, 8)}`,
+    description: `ScanX SIEM hunt over indicators:\n${iocs.map((i) => `- ${i.type}: ${i.value}`).join('\n')}`,
+    reporterEmail: 'scanx@chakra.local',
+    source: 'scanx',
+    tags: ['scanx', 'siem-hunt'],
+  })
+  const alertId = alertIngest.alert._id
+  const { docs: huntIocDocs } = await upsertIocs(
+    iocs.map((i) => ({ value: i.value, type: i.type })),
+    { alertId },
+  )
+  const iocByValue = new Map(
+    huntIocDocs.map((d) => [String(d.normalizedValue || d.value).toLowerCase(), d]),
+  )
+
   const scan = runScanx(iocs)
   const findings = []
   const ticketsCreated = []
+  const triageResults = []
   let vtLookupsThisScan = 0
   const vtCap = Math.max(0, config.vtMaxPerScan)
 
@@ -176,6 +201,7 @@ export async function runThreatScan({
           subject: `SIEM ${verdict}: ${hit.indicator}`,
           description: `${notes}\nSQL:\n${hit.sql}\nRep: ${JSON.stringify(rep)}`,
           reporter: 'scanx@chakra.local',
+          alertId,
         })
       }
     }
@@ -200,6 +226,16 @@ export async function runThreatScan({
     finding.zoho = zoho
     finding.localTicket = local
     findings.push(finding)
+    triageResults.push({
+      indicator: hit.indicator,
+      type: hit.indicatorType,
+      match_status: matchStatus,
+      risk: finding.risk,
+      reputation: rep,
+      zoho_ticket_id: finding.zoho_ticket_id,
+      local_ticket_id: finding.local_ticket_id,
+      notes,
+    })
     if (isBad) ticketsCreated.push({ indicator: hit.indicator, zoho, local })
   }
 
@@ -222,10 +258,51 @@ export async function runThreatScan({
     }
     finding.id = persistFinding(finding)
     findings.push(finding)
+    triageResults.push({
+      indicator: miss.indicator,
+      type: miss.indicatorType,
+      match_status: finding.match_status,
+      risk: finding.risk,
+      reputation: null,
+      zoho_ticket_id: null,
+      local_ticket_id: null,
+      notes: finding.notes,
+    })
+  }
+
+  const worst = findings.some((f) => f.risk === 'MALICIOUS')
+    ? 'MALICIOUS'
+    : findings.some((f) => f.risk === 'SUSPICIOUS')
+      ? 'SUSPICIOUS'
+      : 'CLEAN'
+
+  const triageRun = await createTriageRun({
+    source: 'scanx',
+    alertId,
+    scanId,
+    iocItems: iocs.map((i) => ({ value: i.value, type: i.type })),
+    results: triageResults,
+    verdict: worst,
+    riskScore: worst === 'MALICIOUS' ? 90 : worst === 'SUSPICIOUS' ? 65 : 10,
+    summaryMarkdown: `ScanX hunt \`${scanId}\` — ${findings.length} finding(s), ${ticketsCreated.length} ticket(s).`,
+    meta: { matchedCount: scan.matchedCount, unmatchedCount: scan.unmatchedCount },
+  })
+
+  for (const finding of findings) {
+    const ioc = iocByValue.get(String(finding.indicator).toLowerCase())
+    const mongoDoc = await persistMongoFinding(finding, {
+      iocId: ioc?._id || null,
+      triageRunId: triageRun._id,
+    })
+    finding.mongoId = String(mongoDoc._id)
+    finding.iocId = ioc?._id ? String(ioc._id) : null
   }
 
   return {
     scanId,
+    alertId: String(alertId),
+    triageRunId: String(triageRun._id),
+    iocIds: huntIocDocs.map((d) => String(d._id)),
     plantedIocs: PLANTED_IOCS,
     indicators: iocs,
     otxEnrichment: [],

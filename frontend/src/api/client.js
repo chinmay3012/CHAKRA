@@ -90,3 +90,22 @@ export async function runSiemScan(payload = {}) {
     body: JSON.stringify(payload),
   })
 }
+
+export async function ingestOtxAlerts(limit = 20) {
+  return request('/alerts/ingest-otx', {
+    method: 'POST',
+    body: JSON.stringify({ limit }),
+  })
+}
+
+export async function listAlerts(limit = 50) {
+  return request(`/alerts?limit=${limit}`)
+}
+
+export async function listIocs(limit = 100) {
+  return request(`/alerts/iocs?limit=${limit}`)
+}
+
+export async function listTriageRuns(limit = 50) {
+  return request(`/alerts/triage-runs?limit=${limit}`)
+}

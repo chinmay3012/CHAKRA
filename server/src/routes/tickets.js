@@ -108,14 +108,23 @@ router.get('/', async (req, res, next) => {
 
 router.delete('/reset', async (_req, res, next) => {
   try {
-    const t = await tickets().deleteMany({})
-    const r = await osintReports().deleteMany({})
-    const a = await auditLogs().deleteMany({})
-    const { getDb } = await import('../db/mongo.js')
-    await getDb().collection('counters').deleteMany({})
+    const { resetMongoWorkspace } = await import('../db/mongo.js')
+    const deleted = await resetMongoWorkspace()
+
+    // Also clear SQLite SIEM findings mirror (logs can stay for re-hunt demos)
+    let sqliteFindings = 0
+    try {
+      const { getSiem, initSiem } = await import('../db/siem.js')
+      initSiem()
+      const info = getSiem().prepare('DELETE FROM findings').run()
+      sqliteFindings = info.changes || 0
+    } catch {
+      sqliteFindings = 0
+    }
+
     res.json({
       status: 'reset',
-      deleted: { tickets: t.deletedCount, osintReports: r.deletedCount, auditLogs: a.deletedCount },
+      deleted: { ...deleted, sqliteFindings },
     })
   } catch (err) {
     next(err)

@@ -2,6 +2,9 @@ import crypto from 'crypto'
 import { ObjectId } from 'mongodb'
 import { config, isDryRun } from '../config.js'
 import { auditLogs, osintReports, tickets } from '../db/mongo.js'
+import { ingestManualAlert } from '../intel/alerts.js'
+import { flattenExtracted, upsertIocs } from '../intel/iocs.js'
+import { createTriageRun } from '../intel/triageStore.js'
 import { buildDorks } from '../osint/dorks.js'
 import { extractIocs } from '../osint/extractor.js'
 import { evaluateVerdict } from './verdict.js'
@@ -102,6 +105,8 @@ export async function runTriageWorkflow({
   description,
   reporterEmail,
   forceRetriage = false,
+  alertId: existingAlertId = null,
+  skipAlertIngest = false,
 }) {
   void forceRetriage
   const iocs = extractIocs(`${subject}\n${description}`, reporterEmail)
@@ -179,10 +184,57 @@ export async function runTriageWorkflow({
     completedAt: now,
   })
 
+  // Structured Mongo: alert → iocs → triage_run (iocIds scanned)
+  let alertId = existingAlertId || null
+  if (!skipAlertIngest && !alertId) {
+    try {
+      const alertIngest = await ingestManualAlert({
+        title: subject,
+        description,
+        reporterEmail,
+        source: 'manual_triage',
+        tags: ['helpdesk', 'triage'],
+      })
+      alertId = alertIngest.alert._id
+    } catch (err) {
+      console.error('[triage] alert ingest failed:', err.message)
+    }
+  }
+
+  const { iocIds, docs: iocDocs } = await upsertIocs(flattenExtracted(iocs), { alertId })
+  const triageRun = await createTriageRun({
+    source: 'manual_triage',
+    alertId,
+    ticketId: ticketOid,
+    iocItems: flattenExtracted(iocs),
+    results: iocDocs.map((d) => ({
+      value: d.value,
+      type: d.type,
+      risk: scored.verdict,
+      notes: `Included in triage of ticket ${ticketId}`,
+    })),
+    verdict: scored.verdict,
+    riskScore: scored.risk_score,
+    summaryMarkdown: scored.summary_markdown,
+    meta: { branchUsed: branch, primaryIndicator: primary },
+  })
+
+  await tickets().updateOne(
+    { _id: ticketOid },
+    {
+      $set: {
+        alertId,
+        triageRunId: triageRun._id,
+        iocIds,
+        updatedAt: now,
+      },
+    },
+  )
+
   await auditLogs().insertOne({
     ticketId: ticketOid,
     eventType: 'OSINT_COMPLETE',
-    message: `Triage complete → ${scored.verdict} (risk ${scored.risk_score}/100) via ${branch}.`,
+    message: `Triage complete → ${scored.verdict} (risk ${scored.risk_score}/100) via ${branch}. alert=${alertId} triageRun=${triageRun._id} iocs=${iocIds.length}`,
     timestamp: now,
   })
 
@@ -192,5 +244,8 @@ export async function runTriageWorkflow({
     priority: scored.priority,
     primaryIndicator: primary,
     branchUsed: branch,
+    alertId: alertId ? String(alertId) : null,
+    triageRunId: String(triageRun._id),
+    iocIds: iocIds.map(String),
   }
 }

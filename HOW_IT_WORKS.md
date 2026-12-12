@@ -107,7 +107,7 @@ The screen is a **2-pane helpdesk console**.
 | **CEO Impersonation** | Demo button | Submits vague text with no URL/IP (hypothesis path) |
 | **ScanX SIEM** | Opens ScanX panel | Runs IOC hunting against demo SQL logs → VT on hits → Zoho if bad |
 | **New Ticket** | Custom form | Lets you paste your own alert text |
-| **Reset** | Demo cleanup | Clears Mongo tickets/reports/audit logs so you can start fresh |
+| **Reset** | Demo cleanup | Clears Mongo `alerts` / `iocs` / `triage_runs` / `findings` / tickets (+ SQLite findings) |
 
 ---
 
@@ -240,20 +240,26 @@ Opened by **ScanX SIEM**.
 
 | Store | What it holds |
 |---|---|
-| **MongoDB Atlas** (`chakra` DB) | Tickets, OSINT reports, audit logs |
-| **SQLite SIEM** (`backend/data/siem.db`) | Demo security logs + ScanX findings |
-| **`vt_quota.json`** (next to SIEM DB) | Daily / per-minute VirusTotal usage counters |
+| **MongoDB** `alerts` | AlienVault OTX pulses, manual alerts, ScanX hunt alerts |
+| **MongoDB** `iocs` | Normalized IOCs extracted from alerts (`alertIds` links) |
+| **MongoDB** `triage_runs` | Each triage/ScanX run with **`iocIds` scanned** + per-IOC results |
+| **MongoDB** `findings` | ScanX SIEM outcomes (dashboard source of truth, linked `iocId`) |
+| **MongoDB** `tickets` / `osint_reports` / `audit_logs` | Analyst queue + dossiers |
+| **SQLite SIEM** | Raw demo/ingested security **logs** only (SQL hunt target) |
+| **`vt_quota.json`** | Daily / per-minute VirusTotal usage counters |
 | **Zoho Desk** | Real helpdesk tickets only when SIEM hit + SUS/MAL |
+
+Flow: **OTX/manual → `alerts` → extract → `iocs` → ScanX/triage → `triage_runs` (+ `findings` / `tickets`).**
 
 ---
 
 ## 7. Typical demo path (2 minutes)
 
 1. Open `http://127.0.0.1:5173`
-2. Click **Phishing Domain Storm** (optional — exercises the manual triage path)
-3. Click **ScanX SIEM → Run Threat Scan**
-4. Watch SIEM HITs go through VirusTotal; only SUS/MAL create Zoho + local tickets
-5. Open [Zoho Desk](https://desk.zoho.in) to see those tickets (if any were bad)
+2. **ScanX SIEM → Ingest OTX Alerts** (writes Mongo `alerts` + `iocs`)
+3. **Reseed → Run Threat Scan** (writes `triage_runs` + `findings`; SUS/MAL → tickets/Zoho)
+4. Confirm Atlas collections `alerts`, `iocs`, `triage_runs`, `findings`, `tickets`
+5. Optional: **New Ticket** for manual triage (also creates alert + iocs + triage_run)
 
 ---
 

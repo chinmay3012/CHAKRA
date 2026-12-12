@@ -18,14 +18,33 @@ export function getDb() {
   return db
 }
 
+/** Analyst / ScanX work-queue tickets */
 export function tickets() {
   return getDb().collection('tickets')
 }
+/** Legacy OSINT dossier blobs (kept for dossier UI) */
 export function osintReports() {
   return getDb().collection('osint_reports')
 }
 export function auditLogs() {
   return getDb().collection('audit_logs')
+}
+
+/** AlienVault / manual / ScanX alert ingest */
+export function alerts() {
+  return getDb().collection('alerts')
+}
+/** Normalized IOCs extracted from alerts (and ScanX hunts) */
+export function iocs() {
+  return getDb().collection('iocs')
+}
+/** One document per triage / ScanX run — references alert + iocIds scanned */
+export function triageRuns() {
+  return getDb().collection('triage_runs')
+}
+/** ScanX SIEM findings mirrored into Mongo (source of truth for dashboard) */
+export function findings() {
+  return getDb().collection('findings')
 }
 
 async function ensureIndexes() {
@@ -38,6 +57,31 @@ async function ensureIndexes() {
   )
   await osintReports().createIndex({ ticketId: 1 }, { name: 'osint_ticket_id' })
   await auditLogs().createIndex({ ticketId: 1, timestamp: -1 }, { name: 'audit_ticket_time' })
+
+  await alerts().createIndex({ source: 1, ingestedAt: -1 }, { name: 'alerts_source_time' })
+  await alerts().createIndex(
+    { externalId: 1, source: 1 },
+    { unique: true, sparse: true, name: 'alerts_external_unique' },
+  )
+  await alerts().createIndex({ status: 1, ingestedAt: -1 }, { name: 'alerts_status_time' })
+
+  await iocs().createIndex(
+    { normalizedValue: 1, type: 1 },
+    { unique: true, name: 'iocs_value_type_unique' },
+  )
+  await iocs().createIndex({ alertIds: 1 }, { name: 'iocs_alert_ids' })
+  await iocs().createIndex({ lastSeenAt: -1 }, { name: 'iocs_last_seen' })
+
+  await triageRuns().createIndex({ createdAt: -1 }, { name: 'triage_created' })
+  await triageRuns().createIndex({ alertId: 1 }, { name: 'triage_alert' })
+  await triageRuns().createIndex({ ticketId: 1 }, { name: 'triage_ticket' })
+  await triageRuns().createIndex({ iocIds: 1 }, { name: 'triage_ioc_ids' })
+  await triageRuns().createIndex({ scanId: 1 }, { name: 'triage_scan_id' })
+
+  await findings().createIndex({ createdAt: -1 }, { name: 'findings_created' })
+  await findings().createIndex({ scanId: 1 }, { name: 'findings_scan' })
+  await findings().createIndex({ iocId: 1 }, { name: 'findings_ioc' })
+  await findings().createIndex({ indicator: 1, createdAt: -1 }, { name: 'findings_indicator' })
 }
 
 export async function closeMongo() {
@@ -57,4 +101,24 @@ export async function nextTicketNumber() {
   )
   const seq = Number(doc.seq || doc.value?.seq || 1)
   return `CHK-${1000 + seq}`
+}
+
+export async function resetMongoWorkspace() {
+  const t = await tickets().deleteMany({})
+  const r = await osintReports().deleteMany({})
+  const a = await auditLogs().deleteMany({})
+  const al = await alerts().deleteMany({})
+  const i = await iocs().deleteMany({})
+  const tr = await triageRuns().deleteMany({})
+  const f = await findings().deleteMany({})
+  await getDb().collection('counters').deleteMany({})
+  return {
+    tickets: t.deletedCount,
+    osintReports: r.deletedCount,
+    auditLogs: a.deletedCount,
+    alerts: al.deletedCount,
+    iocs: i.deletedCount,
+    triageRuns: tr.deletedCount,
+    findings: f.deletedCount,
+  }
 }

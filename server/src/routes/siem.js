@@ -33,9 +33,41 @@ router.post('/ingest', (req, res) => {
   res.json(ingestLogs(body, { replace: Boolean(body.replace) }))
 })
 
-router.get('/findings', (req, res) => {
-  const limit = Math.min(200, Math.max(1, Number(req.query.limit || 50)))
-  res.json(listFindings(limit))
+router.get('/findings', async (req, res, next) => {
+  try {
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit || 50)))
+    // Prefer Mongo findings (source of truth); fall back to SQLite mirror
+    const { listMongoFindings } = await import('../intel/triageStore.js')
+    const { serializeDoc } = await import('../utils/serialize.js')
+    const mongoDocs = await listMongoFindings(limit)
+    if (mongoDocs.length) {
+      return res.json(
+        mongoDocs.map((d) =>
+          serializeDoc({
+            id: d._id,
+            created_at: d.createdAt,
+            scan_id: d.scanId,
+            indicator: d.indicator,
+            indicator_type: d.indicatorType,
+            match_status: d.matchStatus,
+            reputation: d.reputation,
+            risk: d.risk,
+            sql_used: d.sqlUsed,
+            match_count: d.matchCount,
+            match_preview: d.matchPreview,
+            zoho_ticket_id: d.zohoTicketId,
+            local_ticket_id: d.localTicketId,
+            notes: d.notes,
+            ioc_id: d.iocId,
+            triage_run_id: d.triageRunId,
+          }),
+        ),
+      )
+    }
+    res.json(listFindings(limit))
+  } catch (err) {
+    next(err)
+  }
 })
 
 router.post('/scan', async (req, res, next) => {
@@ -81,7 +113,13 @@ export function buildHealthPayload(mongoOk, ticketCount, mongoError) {
       pipeline: 'HIT_in_logs → VirusTotal(stub|live) → Zoho only if SUS/MAL',
     },
     integrations: {
-      mongo: { configured: true, ok: mongoOk, ticketCount, error: mongoError },
+      mongo: {
+        configured: true,
+        ok: mongoOk,
+        ticketCount,
+        error: mongoError,
+        collections: ['alerts', 'iocs', 'triage_runs', 'findings', 'tickets', 'osint_reports', 'audit_logs'],
+      },
       otx: { configured: Boolean(config.otxApiKey), live: !isDryRun() },
       virustotal: {
         configured: Boolean(config.virustotalApiKey),

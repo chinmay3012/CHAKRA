@@ -18,7 +18,9 @@ npm run dev            # http://127.0.0.1:8000
 
 `DRY_RUN=true` in `.env`:
 
-- **Never** calls Gemini, VirusTotal, OTX, Zoho, WHOIS, or ip-api
+- **Never** calls Gemini, VirusTotal, OTX, Zoho, WHOIS, or ip-api when `DRY_RUN=true`
+- Mongo collections: `alerts`, `iocs`, `triage_runs`, `findings`, `tickets`, `osint_reports`, `audit_logs`
+- `POST /api/alerts/ingest-otx` — AlienVault → alerts + IOC extract
 - Uses deterministic stubs for reputation / helpdesk / OSINT enrichment
 - Still uses local SQLite SIEM + MongoDB for tickets
 

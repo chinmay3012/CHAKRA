@@ -5,6 +5,7 @@ import { closeMongo, connectMongo, tickets } from './db/mongo.js'
 import { initSiem } from './db/siem.js'
 import { seedDemoLogs } from './siem/seed.js'
 import { siemStats } from './siem/scanx.js'
+import alertRoutes from './routes/alerts.js'
 import ticketRoutes from './routes/tickets.js'
 import siemRoutes, { buildHealthPayload } from './routes/siem.js'
 
@@ -30,6 +31,7 @@ app.get('/api/health', async (_req, res) => {
 
 app.use('/api/tickets', ticketRoutes)
 app.use('/api/siem', siemRoutes)
+app.use('/api/alerts', alertRoutes)
 
 app.use((err, _req, res, _next) => {
   const status = err.status || 500

@@ -11,6 +11,7 @@ import {
   getHealth,
   getSiemFindings,
   getSiemStats,
+  ingestOtxAlerts,
   ingestSiemLogs,
   runSiemScan,
   seedSiem,
@@ -119,6 +120,26 @@ export default function ScanXPanel({ open, onClose, onTicketsChanged }) {
     }
   }
 
+  const handleIngestOtx = async () => {
+    setBusy('otx')
+    setError('')
+    setInfo('')
+    try {
+      const res = await ingestOtxAlerts(20)
+      setInfo(
+        `AlienVault OTX → Mongo alerts: +${res.createdCount || 0} new, ${res.updatedCount || 0} updated` +
+          (res.dryRun ? ' (dry-run stubs)' : '') +
+          (res.otxError ? ` · note: ${res.otxError}` : ''),
+      )
+      onTicketsChanged?.()
+      await refresh({ quiet: true })
+    } catch (err) {
+      setError(err?.message || 'OTX ingest failed')
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const handleIngest = async () => {
     setBusy('ingest')
     setError('')
@@ -198,6 +219,16 @@ export default function ScanXPanel({ open, onClose, onTicketsChanged }) {
           >
             {busy === 'seed' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
             Reseed Demo Logs
+          </button>
+          <button
+            type="button"
+            disabled={Boolean(busy)}
+            onClick={handleIngestOtx}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 disabled:opacity-50"
+            title="Pull AlienVault OTX pulses into MongoDB alerts + iocs"
+          >
+            {busy === 'otx' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldAlert className="h-3.5 w-3.5" />}
+            Ingest OTX Alerts
           </button>
           <button
             type="button"

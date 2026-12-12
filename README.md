@@ -214,6 +214,32 @@ Frigga requires using the **[Code0 VS Code Extension](https://marketplace.visual
 
 ---
 
+## Where data is stored (Mongo-first)
+
+```text
+AlienVault OTX ──► alerts ──extract──► iocs
+                                      │
+Manual / ScanX ──► alerts ────────────┤
+                                      ▼
+                         triage_runs (iocIds scanned + per-IOC results)
+                                      │
+                         findings (ScanX SIEM outcomes, linked iocId)
+                                      │
+                         tickets / osint_reports / audit_logs (analyst queue)
+```
+
+| Collection | Purpose |
+|---|---|
+| `alerts` | Ingested AlienVault pulses, manual alerts, ScanX hunt alerts |
+| `iocs` | Normalized indicators (`type` + `normalizedValue`), linked `alertIds` |
+| `triage_runs` | Each triage/ScanX run with **`iocIds` scanned** + per-IOC results |
+| `findings` | ScanX SIEM findings mirrored in Mongo (dashboard source of truth) |
+| `tickets` | Helpdesk / SUS·MAL local queue (links `alertId`, `triageRunId`, `iocIds`) |
+| `osint_reports` / `audit_logs` | Dossier detail + event trail |
+
+SIEM **raw logs** stay in SQLite for SQL hunting; outcomes are written to Mongo.  
+**Ingest OTX Alerts** (ScanX panel) → `POST /api/alerts/ingest-otx`. **Reset** clears all Mongo workspace collections + SQLite findings.
+
 ## Verified integrations
 
 With `DRY_RUN=false` and keys set, the hunt path was probed end-to-end:
