@@ -2,7 +2,7 @@
 
 **Internal threat-hunt + security ticket triage**.
 
-Chakra hunts threat-intel IOCs against SIEM logs, checks **SIEM hits** on VirusTotal (rate-limited), and opens **Zoho Desk** tickets only when reputation is **SUSPICIOUS** or **MALICIOUS**. Analysts can also paste one-off alerts for OSINT triage.
+Chakra hunts threat-intel IOCs against SIEM logs, checks **SIEM hits** on VirusTotal (rate-limited), and create an alert on **Zoho Desk** tickets only when reputation is **SUSPICIOUS** or **MALICIOUS**. Analysts can also paste one-off alerts for OSINT triage.
 
 > Internship submission for **Frigga Cloud — Software Developer Intern** (MERN stack).
 
