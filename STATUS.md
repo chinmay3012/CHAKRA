@@ -56,7 +56,7 @@ Configured caps: **3/min**, **300/day**, **3/scan**. VT is called **only on SIEM
 
 ## Frigga internship note (`GOAL.md`)
 
-The assignment asks for **MERN** (Express/Node). This repo’s API is **FastAPI/Python**. Product idea + React + Mongo fit; backend stack does not match the letter of the brief until ported or waived.
+MERN requirement is met: **MongoDB + Express (`server/`) + React + Node**. Legacy FastAPI under local `backend/` is reference-only and not part of the public submission.
 
 ## Known limits
 
