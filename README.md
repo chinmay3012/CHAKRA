@@ -1,6 +1,6 @@
 # Chakra
 
-**Internal threat-hunt + security ticket triage** for Frigga-style workflows.
+**Internal threat-hunt + security ticket triage**.
 
 Chakra hunts threat-intel IOCs against SIEM logs, checks **SIEM hits** on VirusTotal (rate-limited), and opens **Zoho Desk** tickets only when reputation is **SUSPICIOUS** or **MALICIOUS**. Analysts can also paste one-off alerts for OSINT triage.
 
