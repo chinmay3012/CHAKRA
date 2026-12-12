@@ -16,6 +16,7 @@ import {
   runSiemScan,
   seedSiem,
 } from '../api/client.js'
+import HuntSearchOverlay from './HuntSearchOverlay.jsx'
 
 const RISK_STYLES = {
   CLEAN: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30',
@@ -188,9 +189,17 @@ export default function ScanXPanel({ open, onClose, onTicketsChanged }) {
   const counts = stats?.counts || {}
   const truth = health?.truth || {}
 
+  const hunting = busy === 'scan' || busy === 'otx'
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl">
+      <div className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl">
+        <HuntSearchOverlay
+          active={hunting}
+          mode={busy === 'otx' ? 'otx' : 'scan'}
+          iocText={iocText}
+          indicators={lastScan?.indicators || null}
+        />
         <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-800 text-zinc-200">
@@ -206,7 +215,8 @@ export default function ScanXPanel({ open, onClose, onTicketsChanged }) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+            disabled={hunting}
+            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-40"
           >
             <X className="h-4 w-4" />
           </button>
