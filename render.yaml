@@ -1,0 +1,64 @@
+# Render Blueprint — one Web Service (API + built React UI)
+# Dashboard: New → Blueprint → connect chinmay3012/CHAKRA
+# Then set secret env vars in the Render UI (MONGO_URI, optional API keys).
+
+services:
+  - type: web
+    name: chakra
+    runtime: node
+    plan: free
+    region: oregon
+    rootDir: .
+    buildCommand: |
+      set -e
+      cd frontend
+      npm install
+      VITE_API_BASE_URL=/api npm run build
+      mkdir -p ../server/public
+      rm -rf ../server/public/*
+      cp -R dist/. ../server/public/
+      cd ../server
+      npm install
+    startCommand: npm start --prefix server
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: DRY_RUN
+        value: "true"
+      - key: USE_GEMINI
+        value: "false"
+      - key: MONGO_DB_NAME
+        value: "chakra"
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: VT_MAX_PER_MINUTE
+        value: "3"
+      - key: VT_MAX_PER_DAY
+        value: "300"
+      - key: VT_MAX_PER_SCAN
+        value: "3"
+      - key: MONGO_URI
+        sync: false
+      - key: OTX_API_KEY
+        sync: false
+      - key: VIRUSTOTAL_API_KEY
+        sync: false
+      - key: ZOHO_DESK_CLIENT_ID
+        sync: false
+      - key: ZOHO_DESK_CLIENT_SECRET
+        sync: false
+      - key: ZOHO_DESK_REFRESH_TOKEN
+        sync: false
+      - key: ZOHO_DESK_ORG_ID
+        sync: false
+      - key: ZOHO_DESK_DEPARTMENT_ID
+        sync: false
+      - key: ZOHO_DESK_CONTACT_ID
+        sync: false
+      - key: ZOHO_DESK_REGION
+        value: "in"
+      - key: ZOHO_DESK_AUTO_CREATE
+        value: "true"

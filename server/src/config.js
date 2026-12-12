@@ -13,10 +13,14 @@ function bool(v, fallback = false) {
 
 export const config = {
   port: Number(process.env.PORT || 8000),
+  // 0.0.0.0 required on Render/cloud; 127.0.0.1 is fine for local-only
+  host: (process.env.HOST || '0.0.0.0').trim() || '0.0.0.0',
   dryRun: bool(process.env.DRY_RUN, true),
   useGemini: bool(process.env.USE_GEMINI, false),
   mongoUri: process.env.MONGO_URI || 'mongodb://localhost:27017',
   mongoDbName: process.env.MONGO_DB_NAME || 'chakra',
+  /** Directory of built React app (Render copies frontend/dist → server/public) */
+  staticDir: (process.env.STATIC_DIR || '').trim(),
   otxApiKey: (process.env.OTX_API_KEY || '').trim(),
   virustotalApiKey: (process.env.VIRUSTOTAL_API_KEY || '').trim(),
   geminiApiKey: (process.env.GEMINI_API_KEY || process.env.LLM_API_KEY || '').trim(),

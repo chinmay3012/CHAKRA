@@ -132,6 +132,20 @@ With `DRY_RUN=false` and keys filled, VT and Zoho are live (respect free-tier li
 
 ---
 
+## Deploy on Render (live demo)
+
+Repo includes [`render.yaml`](render.yaml) — **one Web Service** serves API + built React UI.
+
+1. [MongoDB Atlas](https://cloud.mongodb.com) → Network Access → allow `0.0.0.0/0`
+2. [Render](https://dashboard.render.com) → **New → Blueprint** → connect `chinmay3012/CHAKRA`
+3. Set **`MONGO_URI`** (required). Leave `DRY_RUN=true` for a safe reviewer demo, or add VT/Zoho/OTX keys and set `DRY_RUN=false`
+4. Deploy → open `https://<service>.onrender.com`  
+   Health: `https://<service>.onrender.com/api/health`
+
+Notes: free tier sleeps after idle (first load ~30–60s). SIEM SQLite is ephemeral and re-seeds on boot. Frontend is built with `VITE_API_BASE_URL=/api` (same origin).
+
+---
+
 ## Screenshots / demonstration
 
 ### Dashboard — findings + Zoho tickets

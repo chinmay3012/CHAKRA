@@ -1,5 +1,8 @@
 import cors from 'cors'
 import express from 'express'
+import fs from 'fs'
+import path from 'path'
+import { fileURLToPath } from 'url'
 import { config, isDryRun } from './config.js'
 import { closeMongo, connectMongo, tickets } from './db/mongo.js'
 import { initSiem } from './db/siem.js'
@@ -9,8 +12,18 @@ import alertRoutes from './routes/alerts.js'
 import ticketRoutes from './routes/tickets.js'
 import siemRoutes, { buildHealthPayload } from './routes/siem.js'
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const defaultPublic = path.join(__dirname, '..', 'public')
+const staticDir = config.staticDir || defaultPublic
+
 const app = express()
-app.use(cors({ origin: config.corsOrigins, credentials: true }))
+
+const corsOrigin =
+  config.corsOrigins.includes('*') || config.corsOrigins.length === 0
+    ? true
+    : config.corsOrigins
+
+app.use(cors({ origin: corsOrigin, credentials: true }))
 app.use(express.json({ limit: '2mb' }))
 
 app.get('/health', (_req, res) => res.json({ status: 'ok', stack: 'express-node', dryRun: isDryRun() }))
@@ -33,6 +46,19 @@ app.use('/api/tickets', ticketRoutes)
 app.use('/api/siem', siemRoutes)
 app.use('/api/alerts', alertRoutes)
 
+// Production / Render: serve Vite build from server/public when present
+const hasStatic = fs.existsSync(path.join(staticDir, 'index.html'))
+if (hasStatic) {
+  app.use(express.static(staticDir, { index: false, maxAge: '1h' }))
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next()
+    if (req.path.startsWith('/api') || req.path === '/health') return next()
+    res.sendFile(path.join(staticDir, 'index.html'), (err) => {
+      if (err) next(err)
+    })
+  })
+}
+
 app.use((err, _req, res, _next) => {
   const status = err.status || 500
   res.status(status).json({ detail: err.message || 'Internal Server Error' })
@@ -47,9 +73,9 @@ async function main() {
     .reduce((a, [, v]) => a + v, 0)
   if (total === 0) seedDemoLogs({ reset: true })
 
-  const server = app.listen(config.port, '127.0.0.1', () => {
+  const server = app.listen(config.port, config.host, () => {
     console.log(
-      `Chakra Express API on http://127.0.0.1:${config.port} (DRY_RUN=${isDryRun()})`,
+      `Chakra Express on http://${config.host}:${config.port} (DRY_RUN=${isDryRun()}, spa=${hasStatic})`,
     )
   })
 

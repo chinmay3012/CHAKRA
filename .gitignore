@@ -10,6 +10,7 @@ frontend/node_modules/
 server/node_modules/
 frontend/dist/
 **/dist/
+server/public/
 
 # Python legacy (local only — do not publish; keeps accidental .env mistakes off GitHub)
 backend/

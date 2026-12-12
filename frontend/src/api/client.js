@@ -1,3 +1,4 @@
+// Local default; Render build sets VITE_API_BASE_URL=/api (same-origin)
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api').replace(/\/$/, '')
 
 async function request(path, options = {}) {
