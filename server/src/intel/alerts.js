@@ -149,9 +149,10 @@ export async function ingestManualAlert({
   tags = [],
 } = {}) {
   const now = new Date()
+  // Do NOT set externalId: null — sparse/partial unique indexes treat null as a real
+  // value and the 2nd manual/scanx alert then hits E11000 on { externalId: null, source }.
   const doc = {
     source,
-    externalId: null,
     title: String(title || '').slice(0, 400),
     description: String(description || '').slice(0, 20000),
     tags,

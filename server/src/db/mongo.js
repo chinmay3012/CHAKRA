@@ -59,9 +59,22 @@ async function ensureIndexes() {
   await auditLogs().createIndex({ ticketId: 1, timestamp: -1 }, { name: 'audit_ticket_time' })
 
   await alerts().createIndex({ source: 1, ingestedAt: -1 }, { name: 'alerts_source_time' })
+  // Unique only when externalId is a real string (OTX pulse id).
+  // sparse:true still indexes null — that caused E11000 on manual/scanx alerts.
+  try {
+    await alerts().dropIndex('alerts_external_unique')
+  } catch {
+    // index may not exist yet
+  }
+  // Clear legacy null externalIds so old docs don't fight a rebuilt index
+  await alerts().updateMany({ externalId: null }, { $unset: { externalId: '' } })
   await alerts().createIndex(
     { externalId: 1, source: 1 },
-    { unique: true, sparse: true, name: 'alerts_external_unique' },
+    {
+      unique: true,
+      name: 'alerts_external_unique',
+      partialFilterExpression: { externalId: { $type: 'string' } },
+    },
   )
   await alerts().createIndex({ status: 1, ingestedAt: -1 }, { name: 'alerts_status_time' })
 
