@@ -1,16 +1,30 @@
 import { Router } from 'express'
 import { alerts, iocs, triageRuns } from '../db/mongo.js'
 import { ingestManualAlert, ingestOtxAlerts, listAlerts } from '../intel/alerts.js'
+import { runOtxAutopilot } from '../intel/autopilot.js'
 import { listTriageRuns } from '../intel/triageStore.js'
 import { parseObjectId, serializeDoc } from '../utils/serialize.js'
 
 const router = Router()
 
-/** Ingest AlienVault OTX subscribed pulses → alerts + iocs */
+/**
+ * AlienVault OTX autopilot (default):
+ * ingest pulses → extract IOCs → ScanX hunt company logs → VT on hits → ticket if SUS/MAL.
+ * Pass { autoScan: false } to only ingest/extract.
+ */
 router.post('/ingest-otx', async (req, res, next) => {
   try {
     const limit = Math.min(50, Math.max(1, Number(req.body?.limit || 20)))
-    const result = await ingestOtxAlerts({ limit })
+    const autoScan = req.body?.autoScan !== false && req.body?.auto_scan !== false
+    if (!autoScan) {
+      const result = await ingestOtxAlerts({ limit })
+      return res.json({ autopilot: false, ...result })
+    }
+    const result = await runOtxAutopilot({
+      limit,
+      ensureDemoLogs: req.body?.ensureDemoLogs !== false,
+      createLocalTicket: req.body?.createLocalTicket !== false,
+    })
     res.json(result)
   } catch (err) {
     next(err)

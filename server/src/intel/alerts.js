@@ -48,6 +48,8 @@ export async function ingestOtxAlerts({ limit = 20 } = {}) {
   const created = []
   const updated = []
   const errors = []
+  const indicators = []
+  const seenIoc = new Set()
 
   for (const pulse of fetched.pulses || []) {
     try {
@@ -98,6 +100,15 @@ export async function ingestOtxAlerts({ limit = 20 } = {}) {
         { alertId },
       )
 
+      for (const item of [...fromPulse, ...flattenSafe(merged.docs)]) {
+        const value = String(item.value || '').trim()
+        if (!value) continue
+        const key = value.toLowerCase()
+        if (seenIoc.has(key)) continue
+        seenIoc.add(key)
+        indicators.push({ value, type: item.type || 'auto' })
+      }
+
       await alerts().updateOne(
         { _id: alertId },
         {
@@ -120,6 +131,7 @@ export async function ingestOtxAlerts({ limit = 20 } = {}) {
     updatedCount: updated.length,
     created,
     updated,
+    indicators,
     errors,
   }
 }

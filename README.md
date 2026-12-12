@@ -252,7 +252,7 @@ Manual / ScanX ──► alerts ────────────┤
 | `osint_reports` / `audit_logs` | Dossier detail + event trail |
 
 SIEM **raw logs** stay in SQLite for SQL hunting; outcomes are written to Mongo.  
-**Ingest OTX Alerts** (ScanX panel) → `POST /api/alerts/ingest-otx`. **Reset** clears all Mongo workspace collections + SQLite findings.
+**OTX Autopilot** (ScanX panel) → `POST /api/alerts/ingest-otx` pulls OTX, extracts IOCs, and **immediately** runs ScanX against company logs (HIT→VT→ticket if SUS/MAL). Set `OTX_AUTOPILOT_MINUTES=15` on the server for background polling. **Reset** clears Mongo workspace collections + SQLite findings.
 
 ## Verified integrations
 

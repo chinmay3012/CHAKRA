@@ -126,15 +126,17 @@ export default function ScanXPanel({ open, onClose, onTicketsChanged }) {
     setInfo('')
     try {
       const res = await ingestOtxAlerts(20)
+      if (res.scan) setLastScan(res.scan)
       setInfo(
-        `AlienVault OTX → Mongo alerts: +${res.createdCount || 0} new, ${res.updatedCount || 0} updated` +
-          (res.dryRun ? ' (dry-run stubs)' : '') +
-          (res.otxError ? ` · note: ${res.otxError}` : ''),
+        res.message ||
+          `OTX autopilot: +${res.ingest?.createdCount || 0} alert(s), ` +
+            `${res.ingest?.indicators?.length || 0} IOC(s) hunted.`,
       )
+      if (res.ingest?.otxError) setError(`OTX note: ${res.ingest.otxError}`)
       onTicketsChanged?.()
       await refresh({ quiet: true })
     } catch (err) {
-      setError(err?.message || 'OTX ingest failed')
+      setError(err?.message || 'OTX autopilot failed')
     } finally {
       setBusy(null)
     }
@@ -225,10 +227,10 @@ export default function ScanXPanel({ open, onClose, onTicketsChanged }) {
             disabled={Boolean(busy)}
             onClick={handleIngestOtx}
             className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 disabled:opacity-50"
-            title="Pull AlienVault OTX pulses into MongoDB alerts + iocs"
+            title="Autopilot: OTX ingest → extract IOCs → hunt SIEM → VT on hits → ticket if SUS/MAL"
           >
             {busy === 'otx' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldAlert className="h-3.5 w-3.5" />}
-            Ingest OTX Alerts
+            OTX Autopilot
           </button>
           <button
             type="button"

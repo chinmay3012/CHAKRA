@@ -79,7 +79,27 @@ async function main() {
     )
   })
 
+  // Optional background autopilot: poll OTX → extract → hunt SIEM on an interval
+  let autopilotTimer = null
+  if (config.otxAutopilotMinutes > 0) {
+    const { runOtxAutopilot } = await import('./intel/autopilot.js')
+    const ms = Math.max(1, config.otxAutopilotMinutes) * 60_000
+    const tick = async () => {
+      try {
+        const result = await runOtxAutopilot({ limit: 20 })
+        console.log('[OTX autopilot]', result.message)
+      } catch (err) {
+        console.error('[OTX autopilot] failed:', err.message)
+      }
+    }
+    console.log(`OTX autopilot enabled every ${config.otxAutopilotMinutes}m`)
+    // First run shortly after boot (don't block listen)
+    setTimeout(tick, 15_000)
+    autopilotTimer = setInterval(tick, ms)
+  }
+
   const shutdown = async () => {
+    if (autopilotTimer) clearInterval(autopilotTimer)
     server.close()
     await closeMongo()
     process.exit(0)

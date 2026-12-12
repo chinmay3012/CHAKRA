@@ -44,6 +44,8 @@ export const config = {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
+  /** Minutes between OTX→ScanX autopilot polls (0 = off; only on-demand / API) */
+  otxAutopilotMinutes: Number(process.env.OTX_AUTOPILOT_MINUTES || 0),
 }
 
 export function zohoConfigured() {
